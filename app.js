@@ -1,4 +1,6 @@
-//console.log("ciao")
+//modifica per testare
+//aaaaaaaaa
+//aaaaaaaaaaa
 const searchBtn = document.getElementById("submitBtn");
 const cityField = document.getElementById("cityField");
 const cityName = document.getElementById("cityName");
