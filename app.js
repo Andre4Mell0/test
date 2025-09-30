@@ -1,3 +1,4 @@
+//console.log("ciao")
 const searchBtn = document.getElementById("submitBtn");
 const cityField = document.getElementById("cityField");
 const cityName = document.getElementById("cityName");
@@ -55,26 +56,67 @@ function getWeatherIcon(code) {
     return weatherIcons[code] || 'fa-question';
 }
 
+//Modifica 2: inserisco un timer di attesa tra ogni richiesta
+let lastSearch = 0;
+const MIN_SEARCH_INTERVAL = 3000;
+
 searchBtn.addEventListener("click", async () => {
-    const city = cityField.value.trim();
+
+
+
+    const now = Date.now();
+    //se il cooldown di richiesta è ancora in corso ritorno errore
+    if (now - lastSearch < MIN_SEARCH_INTERVAL){
+        errorMessage.textContent = "Attendi alcuni secondi prima di effettualre una nuova richiesta";
+        return;
+    }
+    
+
+    //Modifica 3: controllo che il testo sia pertinente per evitare injection
+    const rawCity = cityField.value || "";
+    const city = rawCity.trim();
+    
+    //controllo se il campo è vuoto
     if (!city) {
-        errorMessage.textContent = "Per favore, inserisci una città.";
+    errorMessage.textContent = "Per favore, inserisci una città.";
+    return;
+    }
+
+    //se il testo inserito non rispetta i criteri ritorno errore
+    const cityRegex = /^[\p{L}\s\-']{1,50}$/u;
+    if (!cityRegex.test(city)) {
+        errorMessage.textContent = "Nome città non valido. Usa solo lettere e spazi (max 50).";
         return;
     }
 
     showLoading();
 
     try {
-        const response = await fetch(`https://geocode.xyz/${city}?json=1`);
-        const data = await response.json();
-        if (data.error) {
-            errorMessage.textContent = "Città non trovata.";
-            hideLoading();
-            return;
+       
+        //Encode dell'URL 
+        const geoUrl = `https://geocode.xyz/${encodeURIComponent(city)}?json=1`
+        const response = await fetch(geoUrl);
+
+        //
+        if (!response.ok){
+            throw new Error(`Geocode service error: ${response.status}`)
         }
 
-        const { latt, longt } = data;
-        const weatherResponse = await fetch(apiUrl.replace("{lat}", latt).replace("{lon}", longt));
+        const data = await response.json();
+        
+
+        // if (data.error) {
+        //     errorMessage.textContent = "Città non trovata.";
+        //     hideLoading();
+        //     return;
+        // }
+
+        //const { latt, longt } = data;
+        // Valido le coordinate ritornate dall API
+        const latt = data && data.latt;
+        const longt = data && data.longt;
+
+        const weatherResponse = await fetch(apiUrl.replace("{lat}", encodeURIComponent(latt)).replace("{lon}", encodeURIComponent(longt)));
         const weatherData = await weatherResponse.json();
 
         if (!weatherData || !weatherData.current_weather) {
@@ -88,15 +130,23 @@ searchBtn.addEventListener("click", async () => {
 
         const weatherCode = weatherData.current_weather.weathercode;
         const iconClass = getWeatherIcon(weatherCode);
+        if (typeof iconClass === 'string' && /^[a-zA-Z0-9\-]+$/.test(iconClass)) {
+        weatherIcon.classList.add(iconClass);
+        }
+
 
         cityName.textContent = `${city}`;
-        weatherIcon.className = `weather-icon fas ${iconClass}`; // Set the icon
+        weatherIcon.className = "weather-icon fas"; // Set the icon
+
+
+
         temperature.textContent = `Temperatura: ${weatherData.current_weather.temperature}°C`;
         condition.textContent = `Condizione: ${weatherData.current_weather.weathercode}`;
         windSpeed.textContent = `Velocità del vento: ${weatherData.current_weather.windspeed} km/h`;
         errorMessage.textContent = "";
     } catch (error) {
         hideLoading();
+        console.error(error);
         errorMessage.textContent = "Si è verificato un errore. Riprova più tardi.";
     }
 });
